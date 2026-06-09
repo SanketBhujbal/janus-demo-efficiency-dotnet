@@ -1,0 +1,5 @@
+﻿.security_workdir/
+bin/
+obj/
+*.user
+.vs/
