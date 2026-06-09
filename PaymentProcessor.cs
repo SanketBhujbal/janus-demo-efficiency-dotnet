@@ -66,16 +66,21 @@ public static class PaymentProcessor
 
     // ── Regex recompile (bonus, excluded by max_findings=3) ──────────────────
     // Rule: efficiency.dotnet.regex-recompile-in-loop
-    public static List<string> MaskCardNumbers(IEnumerable<string> logLines)
+    private static readonly Regex _maskCardPattern =
+    new Regex(@"\b(\d{6})\d{6}(\d{4})\b", RegexOptions.Compiled);
+
+public static List<string> MaskCardNumbers(IEnumerable<string> logLines)
+{
+    var lineList = logLines as ICollection<string>;
+    var masked = lineList != null
+        ? new List<string>(lineList.Count)
+        : new List<string>();
+    foreach (var line in logLines)
     {
-        var masked = new List<string>();
-        foreach (var line in logLines)
-        {
-            var pattern = new Regex(@"\b(\d{6})\d{6}(\d{4})\b"); // compiled every iteration
-            masked.Add(pattern.Replace(line, "$1XXXXXX$2"));
-        }
-        return masked;
+        masked.Add(_maskCardPattern.Replace(line, "$1XXXXXX$2"));
     }
+    return masked;
+}
 }
 
 // ── Domain model ─────────────────────────────────────────────────────────────
