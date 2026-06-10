@@ -28,23 +28,25 @@ public static class PaymentProcessor
     // Rule: efficiency.dotnet.string-concat-in-loop
     // Fix:  StringBuilder — one allocation instead of n copies
     public static string BuildSettlementCsv(IEnumerable<Transaction> transactions)
+{
+    var sb = new System.Text.StringBuilder();
+    foreach (var tx in transactions)
     {
-        string report = "";
-        foreach (var tx in transactions)
-        {
-            report += $"{tx.Id},{tx.MerchantId},{tx.Amount:F2},{tx.Currency},{tx.Status}\n";
-            // += allocates a new string on every iteration → O(n²) memory
-        }
-        return report;
+        sb.Append(tx.Id).Append(',')
+          .Append(tx.MerchantId).Append(',')
+          .AppendFormat("{0:F2}", tx.Amount).Append(',')
+          .Append(tx.Currency).Append(',')
+          .Append(tx.Status).Append('\n');
     }
+    return sb.ToString();
+}
 
     // ── Finding 1: .Count() > 0 instead of .Any() ────────────────────────────
     // Rule: efficiency.dotnet.linq-count-vs-any
     // Fix:  .Any() short-circuits on first match; .Count() scans all elements
     public static bool HasApprovedPayments(IEnumerable<Transaction> transactions)
     {
-        return transactions.Where(t => t.Status == "approved").Count() > 0;
-        // .Count() enumerates the entire filtered sequence even when first match exists
+        return transactions.Any(t => t.Status == "approved");
     }
 
     // ── Finding 2: .ToList() before .Where() ─────────────────────────────────
@@ -58,10 +60,9 @@ public static class PaymentProcessor
     //       This is the safety net: JANUS never merges an "optimization" it
     //       cannot prove is actually faster.
     public static List<Transaction> GetLargeTransactions(IEnumerable<Transaction> source)
-    {
-        return source.ToList().Where(t => t.Amount > 1000m).ToList();
-        // materialises entire source into a new List<T> before applying the filter
-    }
+{
+    return source.Where(t => t.Amount > 1000m).ToList();
+}
 
     // ── Regex recompile (bonus, excluded by max_findings=3) ──────────────────
     // Rule: efficiency.dotnet.regex-recompile-in-loop
