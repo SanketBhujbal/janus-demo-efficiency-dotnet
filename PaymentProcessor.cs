@@ -29,13 +29,16 @@ public static class PaymentProcessor
     // Fix:  StringBuilder — one allocation instead of n copies
     public static string BuildSettlementCsv(IEnumerable<Transaction> transactions)
     {
-        string report = "";
+        var sb = new StringBuilder(transactions is ICollection<Transaction> c ? c.Count * 48 : 1024);
         foreach (var tx in transactions)
         {
-            report += $"{tx.Id},{tx.MerchantId},{tx.Amount:F2},{tx.Currency},{tx.Status}\n";
-            // += allocates a new string on every iteration → O(n²) memory
+            sb.Append(tx.Id).Append(',');
+            sb.Append(tx.MerchantId).Append(',');
+            sb.AppendFormat(System.Globalization.CultureInfo.InvariantCulture, "{0:F2}", tx.Amount).Append(',');
+            sb.Append(tx.Currency).Append(',');
+            sb.Append(tx.Status).Append('\n');
         }
-        return report;
+        return sb.ToString();
     }
 
     // ── Finding 1: .Count() > 0 instead of .Any() ────────────────────────────
@@ -43,8 +46,8 @@ public static class PaymentProcessor
     // Fix:  .Any() short-circuits on first match; .Count() scans all elements
     public static bool HasApprovedPayments(IEnumerable<Transaction> transactions)
     {
-        return transactions.Where(t => t.Status == "approved").Count() > 0;
-        // .Count() enumerates the entire filtered sequence even when first match exists
+        return transactions.Any(t => t.Status == "approved");
+        // .Any() short-circuits on first match; avoids full enumeration.
     }
 
     // ── Finding 2: .ToList() before .Where() ─────────────────────────────────
@@ -59,8 +62,9 @@ public static class PaymentProcessor
     //       cannot prove is actually faster.
     public static List<Transaction> GetLargeTransactions(IEnumerable<Transaction> source)
     {
-        return source.ToList().Where(t => t.Amount > 1000m).ToList();
-        // materialises entire source into a new List<T> before applying the filter
+        return source.Where(t => t.Amount > 1000m).ToList();
+        // Avoids the intermediate List<T> materialisation; filters via deferred execution
+        // and only allocates a single result list.
     }
 
     // ── Regex recompile (bonus, excluded by max_findings=3) ──────────────────
